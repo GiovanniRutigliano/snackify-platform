@@ -1,0 +1,108 @@
+/* Snackify Enterprise UI Guidelines */
+
+:root {
+    --color-primary: #e63946; /* Appetizing Red */
+    --color-secondary: #1d3557; /* Deep Navy */
+    --color-accent: #f4a261; /* Warm Orange */
+    --color-bg: #f8f9fa;
+    --color-text: #2b2d42;
+    --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+body {
+    font-family: var(--font-family);
+    background-color: var(--color-bg);
+    color: var(--color-text);
+}
+
+/* Navbar Tuning */
+.bg-primary {
+    background-color: var(--color-secondary) !important;
+}
+
+.navbar-brand {
+    letter-spacing: 1px;
+}
+
+.nav-link {
+    font-weight: 500;
+    font-size: 0.95rem;
+    transition: color 0.2s ease;
+}
+
+.nav-link:hover, .nav-link.active {
+    color: var(--color-accent) !important;
+}
+
+/* Product Cards */
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 .5rem 1rem rgba(0,0,0,.15) !important;
+}
+
+.card-img-top {
+    transition: transform 0.3s ease;
+}
+
+.card:hover .card-img-top {
+    transform: scale(1.05);
+}
+
+/* Buttons */
+.btn-primary {
+    background-color: var(--color-primary);
+    border-color: var(--color-primary);
+}
+
+.btn-primary:hover {
+    background-color: #d62828;
+    border-color: #d62828;
+}
+
+.btn-warning {
+    background-color: var(--color-accent);
+    border-color: var(--color-accent);
+    color: #fff;
+}
+
+.btn-warning:hover {
+    background-color: #e76f51;
+    border-color: #e76f51;
+    color: #fff;
+}
+
+/* Tables */
+.table-light th {
+    background-color: #e9ecef;
+    color: var(--color-secondary);
+    text-transform: uppercase;
+    font-size: 0.85rem;
+    letter-spacing: 0.5px;
+}
+
+/* Typography utilities */
+.tracking-wide {
+    letter-spacing: 0.05em;
+}
+
+.tracking-tight {
+    letter-spacing: -0.025em;
+}
+
+.rounded-4 {
+    border-radius: 1rem !important;
+}
+
+.contact-link {
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.contact-link:hover {
+    transform: translateX(5px);
+    opacity: 0.9;
+    color: var(--color-accent) !important;
+}

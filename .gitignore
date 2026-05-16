@@ -1,0 +1,8 @@
+# Ignore environment variable files containing sensitive credentials
+.env
+
+# System Files and Error Logs
+.DS_Store
+Thumbs.db
+error_log
+*.log
