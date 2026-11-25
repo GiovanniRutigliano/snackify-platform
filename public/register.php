@@ -4,6 +4,8 @@ require_once __DIR__ . '/../includes/auth.php';
 
 use App\Config\Database;
 
+\App\Includes\require_secure_session();
+
 // Redirect if already logged in
 if (isset($_SESSION['role'])) {
     header("Location: /index.php");
@@ -14,17 +16,20 @@ $error = '';
 $success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nome = trim($_POST['nome'] ?? '');
-    $cognome = trim($_POST['cognome'] ?? '');
-    $data_nascita = trim($_POST['data_nascita'] ?? '');
-    $indirizzo = trim($_POST['indirizzo_domicilio'] ?? '');
-    $telefono = trim($_POST['numero_telefono'] ?? '');
-    $email = trim($_POST['indirizzo_mail'] ?? '');
-    $password = $_POST['password'] ?? '';
+    \App\Includes\require_csrf_token($_POST['csrf_token'] ?? null);
+    $nome = trim(filter_input(INPUT_POST, 'nome') ?? '');
+    $cognome = trim(filter_input(INPUT_POST, 'cognome') ?? '');
+    $data_nascita = trim(filter_input(INPUT_POST, 'data_nascita') ?? '');
+    $indirizzo = trim(filter_input(INPUT_POST, 'indirizzo_domicilio') ?? '');
+    $telefono = trim(filter_input(INPUT_POST, 'numero_telefono') ?? '');
+    $email = trim(filter_input(INPUT_POST, 'indirizzo_mail') ?? '');
+    $password = filter_input(INPUT_POST, 'password') ?? '';
 
     // Basic structural validation
     if (empty($nome) || empty($cognome) || empty($email) || empty($password) || empty($data_nascita) || empty($indirizzo)) {
         $error = "Please fill in all required fields.";
+    } elseif (strlen($password) < 12 || strlen($password) > 72) {
+        $error = "Choose a password between 12 and 72 bytes.";
     } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $error = "Invalid email format.";
     } else {
@@ -39,7 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = "An account with this email address is already registered.";
             } else {
                 // Insert new client
-                // Note: password_hash() should be used in production instead of plaintext
+
                 $insertSql = "INSERT INTO clienti_registrati (nome, cognome, data_nascita, indirizzo_domicilio, numero_telefono, indirizzo_mail, password) 
                               VALUES (:nome, :cognome, :data, :indirizzo, :tel, :email, :pass)";
                 
@@ -51,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ':indirizzo' => $indirizzo,
                     ':tel' => empty($telefono) ? null : $telefono,
                     ':email' => $email,
-                    ':pass' => $password // Legacy plaintext matching
+                    ':pass' => password_hash($password, PASSWORD_DEFAULT)
                 ]);
 
                 $success = "Account created successfully! You can now authenticate.";
@@ -80,6 +85,7 @@ require_once __DIR__ . '/../includes/header.php';
         <?php endif; ?>
 
         <form action="/register.php" method="POST" class="row g-3">
+            <input type="hidden" name="csrf_token" value="<?= \App\Includes\get_csrf_token() ?>">
             <div class="col-md-6">
                 <label class="form-label small fw-bold">First Name *</label>
                 <input type="text" name="nome" class="form-control" required>

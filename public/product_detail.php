@@ -33,7 +33,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
             <div class="row g-0">
                 <div class="col-md-6 bg-white d-flex align-items-center justify-content-center p-5">
-                    <img src="/assets/placeholder.svg" class="img-fluid" style="max-height: 400px;" alt="Product View">
+                    <?php require __DIR__ . '/../includes/product-visual.php'; ?>
                 </div>
                 
                 <div class="col-md-6 p-5 bg-light border-start d-flex flex-column">

@@ -106,3 +106,25 @@ body {
     opacity: 0.9;
     color: var(--color-accent) !important;
 }
+/* Warm, compact retail catalogue with consistent keyboard focus. */
+body.bg-light { background: #f8f1e7 !important; }
+.navbar.bg-primary { background: #272116 !important; }
+.text-primary { color: #96320e !important; }
+.btn-primary { --bs-btn-bg: #96320e; --bs-btn-border-color: #96320e; background-color: #96320e; border-color: #96320e; }
+.card:not(.catalog-product):hover { transform: none; }
+.catalog-intro { border-bottom: 1px solid #d4bd9f; margin: .75rem 0 1.25rem; padding: 1rem 0 1.5rem; }
+.catalog-intro h1 { font: 700 clamp(2.25rem, 6vw, 5rem)/1 Georgia, serif; letter-spacing: -.045em; color: #302319; }
+.catalog-filters { display: flex; align-items: end; flex-wrap: wrap; gap: .8rem; margin-top: 1.25rem; }
+.catalog-filters > div { flex: 1 1 190px; }
+.catalog-filters label { font-weight: 650; margin-bottom: .25rem; }
+.catalog-product { border: 1px solid #d8c5ac; border-radius: .65rem; overflow: hidden; }
+.catalog-product .card-img-top { background: #f7e8d4; max-height: 150px; }
+.catalog-product:hover { transform: translateY(-2px); }
+:where(a, button, input, select, textarea):focus-visible { outline: 3px solid #a74b15 !important; outline-offset: 3px; }
+.skip-link:focus { position: fixed; inset: .5rem auto auto .5rem; background: #fff; padding: .75rem; z-index: 1100; }
+@media (prefers-reduced-motion: reduce) { .card, .card-img-top, .nav-link { transition: none; } }
+
+.product-visual { width: 100%; min-height: 9.5rem; display: grid; place-items: center; font-size: 3.75rem; }
+.product-visual-drink { color: #1b5360; background: #e1eff0; }
+.product-visual-snack { color: #7a3417; background: #f7e3c8; }
+.catalog-product .product-visual { border-bottom: 1px solid #d8c5ac; }

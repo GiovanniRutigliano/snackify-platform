@@ -14,12 +14,13 @@ $current_page = basename($_SERVER['PHP_SELF']);
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="d-flex flex-column min-vh-100 bg-light">
+    <a class="visually-hidden-focusable skip-link" href="#main-content">Skip to content</a>
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm sticky-top">
         <div class="container">
             <a class="navbar-brand fw-bold fs-4" href="/index.php">
                 <i class="fas fa-cookie-bite text-warning me-2"></i>SNACKIFY
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle menu">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
@@ -34,7 +35,11 @@ $current_page = basename($_SERVER['PHP_SELF']);
                             <li class="nav-item"><a class="nav-link <?= $current_page === 'feedback.php' ? 'active' : '' ?>" href="/feedback.php"><i class="fas fa-comment-dots me-1"></i> Feedback</a></li>
                             <li class="nav-item"><a class="nav-link <?= $current_page === 'profile.php' ? 'active' : '' ?>" href="/profile.php"><i class="fas fa-user-circle me-1"></i> Profile</a></li>
                         <?php endif; ?>
-                        <li class="nav-item ms-lg-3"><a class="btn btn-danger btn-sm text-white fw-bold px-3 rounded-pill" href="/login.php?action=logout"><i class="fas fa-sign-out-alt me-1"></i> Logout</a></li>
+                        <li class="nav-item ms-lg-3"><form action="/login.php" method="post" class="m-0">
+                        <input type="hidden" name="action" value="logout">
+                        <input type="hidden" name="csrf_token" value="<?= \App\Includes\get_csrf_token() ?>">
+                        <button class="btn btn-sm btn-outline-light" type="submit">Sign out</button>
+                    </form></li>
                     <?php else: ?>
                         <li class="nav-item"><a class="nav-link <?= $current_page === 'index.php' ? 'active' : '' ?>" href="/index.php"><i class="fas fa-home me-1"></i> Home</a></li>
                         <li class="nav-item"><a class="nav-link <?= $current_page === 'contact.php' ? 'active' : '' ?>" href="/contact.php"><i class="fas fa-envelope me-1"></i> Contact</a></li>
@@ -44,4 +49,4 @@ $current_page = basename($_SERVER['PHP_SELF']);
             </div>
         </div>
     </nav>
-    <main class="container my-5 flex-grow-1">
+    <main id="main-content" tabindex="-1" class="container my-5 flex-grow-1">

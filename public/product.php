@@ -24,7 +24,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
             <div class="row g-0">
                 <div class="col-md-6 bg-white d-flex align-items-center justify-content-center p-5">
-                    <img src="/assets/placeholder.svg" class="img-fluid" style="max-height: 350px;" alt="Product View">
+                    <?php require __DIR__ . '/../includes/product-visual.php'; ?>
                 </div>
                 
                 <div class="col-md-6 p-5 bg-light border-start">
@@ -33,11 +33,11 @@ require_once __DIR__ . '/../includes/header.php';
                     
                     <div class="bg-white p-4 rounded-4 shadow-sm mb-4">
                         <div class="d-flex justify-content-between align-items-center mb-3">
-                            <span class="text-muted fw-bold">Quantity</span>
+                            <label for="qtyDisplay" class="text-muted fw-bold">Quantity</label>
                             <div class="input-group" style="max-width: 130px;">
-                                <button class="btn btn-outline-primary fw-bold" id="minus" type="button">-</button>
+                                <button class="btn btn-outline-primary fw-bold" id="minus" type="button" aria-label="Decrease quantity">-</button>
                                 <input type="number" id="qtyDisplay" class="form-control text-center fw-bold" value="1" readonly>
-                                <button class="btn btn-outline-primary fw-bold" id="plus" type="button">+</button>
+                                <button class="btn btn-outline-primary fw-bold" id="plus" type="button" aria-label="Increase quantity">+</button>
                             </div>
                         </div>
                         <div class="d-flex justify-content-between align-items-center border-top pt-3">
@@ -46,7 +46,9 @@ require_once __DIR__ . '/../includes/header.php';
                         </div>
                     </div>
 
-                    <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'client'): ?>
+                    <?php if ((int)$product['disponibilita'] === 0): ?>
+                        <p class="alert alert-warning">This product is sold out.</p>
+                    <?php elseif (($_SESSION['role'] ?? null) === 'client'): ?>
                         <form action="/add_to_cart.php" method="POST">
                             <input type="hidden" name="csrf_token" value="<?= get_csrf_token() ?>">
                             <input type="hidden" name="product_id" value="<?= htmlspecialchars($product['codice_identificativo_prodotto']) ?>">
@@ -74,11 +76,11 @@ require_once __DIR__ . '/../includes/header.php';
     const updateUI = () => {
         const q = parseInt(qtyDisplay.value);
         totalDisplay.innerText = (price * q).toFixed(2);
-        hiddenQty.value = q; // Sync hidden input for POST submission
+        if (hiddenQty) hiddenQty.value = q; // Sync hidden input for POST submission
     };
 
     document.getElementById('plus').addEventListener('click', () => {
-        qtyDisplay.value = parseInt(qtyDisplay.value) + 1;
+        qtyDisplay.value = Math.min(<?= min(99, (int)$product['disponibilita']) ?> || 1, Number(qtyDisplay.value) + 1);
         updateUI();
     });
 

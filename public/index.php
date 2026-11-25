@@ -3,36 +3,70 @@ require_once __DIR__ . '/../config/database.php';
 
 use App\Config\Database;
 
-$db = Database::getInstance();
 $products = [];
-
+$categories = [];
+$query = trim(substr(filter_input(INPUT_GET, 'q') ?? '', 0, 160));
+$category = trim(substr(filter_input(INPUT_GET, 'category') ?? '', 0, 100));
+$error = false;
 try {
-    $stmt = $db->query("SELECT * FROM prodotti_registrati ORDER BY codice_identificativo_prodotto ASC");
-    $products = $stmt->fetchAll();
-} catch (\Exception $e) {
-    error_log("Catalog retrieval error: " . $e->getMessage());
+    $db = Database::getInstance();
+    $categories = $db->query('SELECT DISTINCT tipologia_prodotto FROM prodotti_registrati ORDER BY tipologia_prodotto')->fetchAll(PDO::FETCH_COLUMN);
+    $sql = 'SELECT * FROM prodotti_registrati';
+    $where = [];
+    $parameters = [];
+    if ($query !== '') {
+        $where[] = "(nome_prodotto LIKE ? ESCAPE '!' OR descrizione_prodotto LIKE ? ESCAPE '!')";
+        $term = '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+        $parameters = [$term, $term];
+    }
+    if ($category !== '') {
+        $where[] = 'tipologia_prodotto = ?';
+        $parameters[] = $category;
+    }
+    if ($where !== []) {
+        $sql .= ' WHERE ' . implode(' AND ', $where);
+    }
+    $statement = $db->prepare($sql . ' ORDER BY nome_prodotto, codice_identificativo_prodotto');
+    $statement->execute($parameters);
+    $products = $statement->fetchAll();
+} catch (Throwable $exception) {
+    error_log('Catalog lookup failed: ' . $exception->getMessage());
+    http_response_code(503);
+    $error = true;
 }
 
 $page_title = "Shop - Snackify Catalog";
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
-<div class="mb-5 text-center">
-    <h2 class="fw-bold text-primary">Discover Our Products</h2>
-    <p class="text-muted">Premium snacks and beverages for every taste.</p>
-</div>
+<section class="catalog-intro">
+    <h1>Snacks &amp; drinks</h1>
+    <p>Browse the Bellifemmine Solutions demo catalog.</p>
+    <form method="get" class="catalog-filters" aria-label="Filter products">
+        <div><label for="q">Search products</label><input class="form-control" id="q" name="q" value="<?= htmlspecialchars($query) ?>" maxlength="160"></div>
+        <div><label for="category">Category</label><select class="form-select" id="category" name="category">
+            <option value="">All categories</option>
+            <?php foreach ($categories as $name): ?>
+                <option value="<?= htmlspecialchars($name) ?>" <?= $name === $category ? 'selected' : '' ?>><?= htmlspecialchars($name) ?></option>
+            <?php endforeach; ?>
+        </select></div>
+        <button class="btn btn-primary">Filter</button>
+        <?php if ($query !== '' || $category !== ''): ?><a href="/index.php">Clear</a><?php endif; ?>
+    </form>
+</section>
+<p role="status"><?= $error ? 'The catalog is temporarily unavailable.' : count($products) . ' products' ?></p>
 
 <div class="row row-cols-1 row-cols-md-3 row-cols-lg-4 g-4">
     <?php if (empty($products)): ?>
         <div class="col-12 text-center">
-            <p class="text-muted">No products available in the catalog at the moment.</p>
+            <p class="text-muted">No products match these filters.</p>
         </div>
     <?php else: ?>
         <?php foreach ($products as $product): ?>
             <div class="col">
-                <div class="card h-100 shadow-sm border-0" style="cursor: pointer;" onclick="window.location.href='/product_detail.php?id=<?= urlencode($product['codice_identificativo_prodotto']) ?>'">
+                <div class="card catalog-product h-100">
                     
-                    <img src="/assets/placeholder.svg" class="card-img-top p-4" alt="<?= htmlspecialchars($product['nome_prodotto']) ?>" style="height: 200px; object-fit: contain;">
+                    <?php require __DIR__ . '/../includes/product-visual.php'; ?>
 
                     <div class="card-body d-flex flex-column">
                         <h5 class="card-title fw-bold fs-6">
@@ -49,12 +83,14 @@ require_once __DIR__ . '/../includes/header.php';
                         <div class="mt-auto d-flex justify-content-between align-items-center">
                             <span class="fw-bold text-success fs-5">€ <?= number_format((float)$product['prezzo_prodotto_€'], 2) ?></span>
                             
-                            <?php if (isset($_SESSION['role']) && $_SESSION['role'] === 'client'): ?>
-                                <a href="/product.php?id=<?= urlencode($product['codice_identificativo_prodotto']) ?>" class="btn btn-sm btn-primary px-3 rounded-pill fw-bold shadow-sm" onclick="event.stopPropagation();">
+                            <?php if ((int)$product['disponibilita'] === 0): ?>
+                                <span class="text-muted">Sold out</span>
+                            <?php elseif (($_SESSION['role'] ?? null) === 'client'): ?>
+                                <a href="/product.php?id=<?= urlencode($product['codice_identificativo_prodotto']) ?>" class="btn btn-sm btn-primary px-3 rounded-pill fw-bold shadow-sm">
                                     <i class="fas fa-cart-plus me-1"></i> Add
                                 </a>
                             <?php elseif (!isset($_SESSION['role'])): ?>
-                                <a href="/login.php" class="btn btn-sm btn-outline-primary rounded-pill fw-bold" onclick="event.stopPropagation();">Login to Buy</a>
+                                <a href="/login.php" class="btn btn-sm btn-outline-primary rounded-pill fw-bold">Login to Buy</a>
                             <?php endif; ?>
                         </div>
                     </div>

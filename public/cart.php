@@ -9,30 +9,31 @@ use function App\Includes\require_role;
 require_role('client');
 $db = Database::getInstance();
 
-// Handle specific cart actions (Remove Single Item / Clear Entire Cart)
-if (isset($_GET['action'])) {
-    if ($_GET['action'] === 'remove' && isset($_GET['id'])) {
-        unset($_SESSION['cart'][$_GET['id']]);
-    } elseif ($_GET['action'] === 'clear') {
-        $_SESSION['cart'] = [];
-    }
-    // Redirect to prevent URL action persistence on refresh
-    header("Location: /cart.php"); 
-    exit();
-}
-
-// Handle bulk quantity updates from the cart form
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['update_cart'])) {
-    foreach ($_POST['qty'] as $pid => $q) {
-        $q = (int)$q;
-        if ($q > 0) { 
-            $_SESSION['cart'][$pid] = $q; 
-        } else { 
-            unset($_SESSION['cart'][$pid]); 
+$message = $_SESSION['cart_message'] ?? '';
+unset($_SESSION['cart_message']);
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    \App\Includes\require_csrf_token($_POST['csrf_token'] ?? null);
+    if (isset($_POST['clear'])) {
+        unset($_SESSION['cart']);
+    } elseif (isset($_POST['remove']) && is_string($_POST['remove'])) {
+        unset($_SESSION['cart'][$_POST['remove']]);
+    } elseif (is_array($_POST['qty'] ?? null)) {
+        foreach ($_SESSION['cart'] ?? [] as $id => $old) {
+            $quantity = filter_var($_POST['qty'][$id] ?? null, FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'max_range' => 99],
+            ]);
+            if ($quantity === false) {
+                $_SESSION['cart_message'] = 'Use quantities between 1 and 99.';
+                break;
+            }
+            $quantities[$id] = $quantity;
+        }
+        if (!isset($_SESSION['cart_message']) && isset($quantities)) {
+            $_SESSION['cart'] = $quantities;
         }
     }
-    header("Location: /cart.php"); 
-    exit();
+    header('Location: /cart.php', true, 303);
+    exit;
 }
 
 // Initialize rendering variables
@@ -46,6 +47,11 @@ if (!empty($_SESSION['cart'])) {
     $stmt = $db->prepare("SELECT * FROM prodotti_registrati WHERE codice_identificativo_prodotto IN ($placeholders)");
     $stmt->execute(array_keys($_SESSION['cart']));
     $products = $stmt->fetchAll();
+    $availableIds = array_column($products, 'codice_identificativo_prodotto');
+    if (count($availableIds) < count($_SESSION['cart'])) {
+        $_SESSION['cart'] = array_intersect_key($_SESSION['cart'], array_flip($availableIds));
+        $message = 'Unavailable products were removed from your cart.';
+    }
 
     // Map database results with session quantities and calculate subtotals
     foreach ($products as $p) {
@@ -54,6 +60,9 @@ if (!empty($_SESSION['cart'])) {
         $cartTotal += $subtotal;
         
         $p['quantity'] = $qty;
+        if ($qty > (int)$p['disponibilita']) {
+            $message = 'Some items exceed the available stock.';
+        }
         $p['subtotal'] = $subtotal;
         $cartItems[] = $p;
     }
@@ -67,6 +76,7 @@ require_once __DIR__ . '/../includes/header.php';
     <div class="card-body p-4">
         <h4 class="fw-bold border-bottom pb-2 mb-4"><i class="fas fa-shopping-cart text-primary me-2"></i> Shopping Cart</h4>
         
+        <?php if ($message !== ''): ?><p role="alert" class="alert alert-warning"><?= htmlspecialchars($message) ?></p><?php endif; ?>
         <?php if (empty($cartItems)): ?>
             <div class="text-center my-5">
                 <i class="fas fa-box-open fs-1 text-muted mb-3"></i>
@@ -74,7 +84,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <a href="/index.php" class="btn btn-primary rounded-pill px-4 shadow-sm">Browse Catalog</a>
             </div>
         <?php else: ?>
-            <form action="/cart.php" method="POST">
+            <form action="/cart.php" method="POST" id="cart-form">
+                <input type="hidden" name="csrf_token" value="<?= \App\Includes\get_csrf_token() ?>">
                 <div class="table-responsive">
                     <table class="table align-middle">
                         <thead class="table-light">
@@ -92,11 +103,11 @@ require_once __DIR__ . '/../includes/header.php';
                                     <td class="fw-bold"><?= htmlspecialchars($item['nome_prodotto']) ?></td>
                                     <td>€ <?= number_format((float)$item['prezzo_prodotto_€'], 2) ?></td>
                                     <td>
-                                        <input type="number" name="qty[<?= htmlspecialchars($item['codice_identificativo_prodotto']) ?>]" class="form-control form-control-sm text-center" value="<?= $item['quantity'] ?>" min="1">
+                                        <input type="number" name="qty[<?= htmlspecialchars($item['codice_identificativo_prodotto']) ?>]" class="form-control form-control-sm text-center" value="<?= $item['quantity'] ?>" min="1" max="99" aria-label="Quantity for <?= htmlspecialchars($item['nome_prodotto']) ?>">
                                     </td>
                                     <td class="fw-bold text-success">€ <?= number_format($item['subtotal'], 2) ?></td>
                                     <td class="text-end">
-                                        <a href="/cart.php?action=remove&id=<?= urlencode($item['codice_identificativo_prodotto']) ?>" class="text-danger" title="Remove Item"><i class="fas fa-times-circle fs-5"></i></a>
+                                        <button type="submit" name="remove" value="<?= htmlspecialchars($item['codice_identificativo_prodotto']) ?>" class="btn btn-sm btn-outline-danger" formnovalidate>Remove</button>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -113,7 +124,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="d-flex justify-content-between mt-4 flex-wrap gap-2">
                 <div>
                     <a href="/index.php" class="btn btn-outline-secondary rounded-pill px-4 me-2 shadow-sm"><i class="fas fa-arrow-left me-1"></i> Continue Shopping</a>
-                    <a href="/cart.php?action=clear" class="btn btn-outline-danger rounded-pill px-4 shadow-sm">Empty Cart</a>
+                    <button form="cart-form" type="submit" name="clear" class="btn btn-outline-danger rounded-pill px-4" formnovalidate>Empty Cart</button>
                 </div>
                 <a href="/checkout.php" class="btn btn-success rounded-pill px-5 fw-bold shadow-sm">Proceed to Checkout <i class="fas fa-arrow-right ms-2"></i></a>
             </div>

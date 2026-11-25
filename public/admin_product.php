@@ -11,7 +11,7 @@ use function App\Includes\verify_csrf_token;
 require_role('admin');
 $db = Database::getInstance();
 
-$action = $_GET['action'] ?? 'create';
+$action = ($_GET['action'] ?? '') === 'edit' ? 'edit' : 'create';
 $targetId = filter_input(INPUT_GET, 'id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 $product = null;
 $error = '';
@@ -43,17 +43,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $prezzo = filter_input(INPUT_POST, 'prezzo_prodotto_€', FILTER_VALIDATE_FLOAT);
     $desc = filter_input(INPUT_POST, 'descrizione_prodotto', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
 
-    if (empty($id) || empty($nome) || $prezzo === false) {
+    $stock = filter_input(INPUT_POST, 'disponibilita', FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 100000]]);
+    if ($action === 'edit') {
+        $id = $targetId;
+    }
+    if (!is_string($id) || !preg_match('/^[a-zA-Z0-9_-]{1,32}$/D', $id)
+        || !is_string($nome) || trim($nome) === '' || strlen($nome) > 150
+        || !is_numeric($prezzo) || $prezzo < 0 || $prezzo > 9999999.99
+        || !is_int($stock)) {
         $error = "Please fill out all required fields correctly.";
     } else {
         try {
             if ($action === 'create') {
-                $stmt = $db->prepare("INSERT INTO prodotti_registrati (codice_identificativo_prodotto, nome_prodotto, tipologia_prodotto, prezzo_prodotto_€, descrizione_prodotto) VALUES (:id, :n, :t, :p, :d)");
+                $stmt = $db->prepare("INSERT INTO prodotti_registrati (codice_identificativo_prodotto, nome_prodotto, tipologia_prodotto, prezzo_prodotto_€, descrizione_prodotto, disponibilita) VALUES (:id, :n, :t, :p, :d, :stock)");
             } else {
-                $stmt = $db->prepare("UPDATE prodotti_registrati SET nome_prodotto = :n, tipologia_prodotto = :t, prezzo_prodotto_€ = :p, descrizione_prodotto = :d WHERE codice_identificativo_prodotto = :id");
+                $stmt = $db->prepare("UPDATE prodotti_registrati SET nome_prodotto = :n, tipologia_prodotto = :t, prezzo_prodotto_€ = :p, descrizione_prodotto = :d, disponibilita = :stock WHERE codice_identificativo_prodotto = :id");
             }
             $stmt->execute([
-                ':id' => $id, ':n' => $nome, ':t' => $tipo, ':p' => $prezzo, ':d' => $desc
+                ':id' => $id, ':n' => $nome, ':t' => $tipo, ':p' => $prezzo, ':d' => $desc, ':stock' => $stock
             ]);
             header("Location: /admin.php?success=1");
             exit();
@@ -79,7 +86,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="alert alert-danger small text-center"><?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
 
-        <form action="/admin_product.php?action=<?= $action ?><?= $targetId ? '&id='.$targetId : '' ?>" method="POST" class="row g-3">
+        <form action="/admin_product.php?action=<?= $action ?><?= $targetId ? '&amp;id='.rawurlencode($targetId) : '' ?>" method="POST" class="row g-3">
             <input type="hidden" name="csrf_token" value="<?= get_csrf_token() ?>">
             
             <div class="col-md-4">
@@ -102,6 +109,10 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="number" step="0.01" name="prezzo_prodotto_€" class="form-control" value="<?= htmlspecialchars((string)($product['prezzo_prodotto_€'] ?? '')) ?>" required>
             </div>
 
+            <div class="col-md-6">
+                <label class="form-label" for="stock">Units in stock</label>
+                <input type="number" class="form-control" id="stock" name="disponibilita" min="0" max="100000" value="<?= (int)($product['disponibilita'] ?? 25) ?>" required>
+            </div>
             <div class="col-12">
                 <label class="form-label small fw-bold">Detailed Description</label>
                 <textarea name="descrizione_prodotto" class="form-control" rows="4"><?= htmlspecialchars($product['descrizione_prodotto'] ?? '') ?></textarea>

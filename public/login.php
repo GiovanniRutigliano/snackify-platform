@@ -8,16 +8,17 @@ use function App\Includes\require_secure_session;
 require_secure_session();
 $error = '';
 
-if (isset($_GET['action']) && $_GET['action'] === 'logout') {
-    session_unset();
-    session_destroy();
-    header("Location: /login.php");
-    exit();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'logout') {
+    \App\Includes\require_csrf_token($_POST['csrf_token'] ?? null);
+    \App\Includes\end_session();
+    header('Location: /login.php', true, 303);
+    exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $identifier = trim($_POST['email'] ?? ''); // Using email as identifier
-    $password = $_POST['password'] ?? '';
+    \App\Includes\require_csrf_token($_POST['csrf_token'] ?? null);
+    $identifier = trim(filter_input(INPUT_POST, 'email') ?? ''); // Using email as identifier
+    $password = filter_input(INPUT_POST, 'password') ?? '';
 
     if ($identifier !== '' && $password !== '') {
         try {
@@ -28,8 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([':u' => $identifier]);
             $admin = $stmt->fetch();
 
-            if ($admin && $password === $admin['password']) {
+            if ($admin && password_verify($password, $admin['password'])) {
                 session_regenerate_id(true);
+                $_SESSION = [];
                 $_SESSION['user_id'] = $admin['id'];
                 $_SESSION['role'] = 'admin';
                 $_SESSION['username'] = $identifier;
@@ -42,8 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute([':u' => $identifier]);
             $client = $stmt->fetch();
 
-            if ($client && $password === trim($client['password'])) {
+            if ($client && password_verify($password, $client['password'])) {
                 session_regenerate_id(true);
+                $_SESSION = [];
                 $_SESSION['user_id'] = $client['id'];
                 $_SESSION['role'] = 'client';
                 $_SESSION['username'] = $identifier;
@@ -70,6 +73,7 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="alert alert-danger small text-center"><?= htmlspecialchars($error) ?></div>
         <?php endif; ?>
         <form action="/login.php" method="POST">
+            <input type="hidden" name="csrf_token" value="<?= \App\Includes\get_csrf_token() ?>">
             <div class="mb-3">
                 <label class="form-label small fw-bold">Email or Username</label>
                 <input type="text" name="email" class="form-control bg-light" placeholder="email@example.com" required>

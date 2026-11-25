@@ -1,11 +1,14 @@
 <?php
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/orders.php';
 
 use App\Config\Database;
 use function App\Includes\require_role;
 use function App\Includes\get_csrf_token;
-use function App\Includes\verify_csrf_token;
+use App\Includes\OrderUnavailable;
+use function App\Includes\checkout_order;
+use function App\Includes\require_csrf_token;
 
 require_role('client');
 
@@ -15,50 +18,21 @@ if (empty($_SESSION['cart'])) {
     exit();
 }
 
+$error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) { 
-        die("Security Error. Invalid token."); 
-    }
-
-    $db = Database::getInstance();
-    $userId = $_SESSION['user_id'];
-    $date = date('Y-m-d');
-
+    require_csrf_token($_POST['csrf_token'] ?? null);
     try {
-        // Begin database transaction to ensure integrity
-        $db->beginTransaction();
-        
-        foreach ($_SESSION['cart'] as $pId => $qty) {
-            $stmt = $db->prepare("SELECT prezzo_prodotto_€ FROM prodotti_registrati WHERE codice_identificativo_prodotto = :id");
-            $stmt->execute([':id' => $pId]);
-            $price = $stmt->fetchColumn();
-            
-            if ($price !== false) {
-                $total = (float)$price * $qty;
-                // Generate simulated unique purchase ID
-                $purchaseId = 'A' . mt_rand(10000, 99999); 
-                
-                $insert = $db->prepare("INSERT INTO lista_acquisti (codice_identificativo_acquisto, data_acquisto, codice_identificativo_utente, codice_identificativo_prodotto, quantita_prodotto, prezzo_totale_€) VALUES (:aid, :d, :uid, :pid, :qty, :tot)");
-                $insert->execute([
-                    ':aid' => $purchaseId, 
-                    ':d' => $date, 
-                    ':uid' => $userId,
-                    ':pid' => $pId, 
-                    ':qty' => $qty, 
-                    ':tot' => $total
-                ]);
-            }
-        }
-        
-        $db->commit();
-        // Clear cart session upon successful database storage
-        $_SESSION['cart'] = []; 
-        header("Location: /profile.php?checkout=success");
-        exit();
-    } catch (\Exception $e) {
-        $db->rollBack();
-        error_log("Checkout fault: " . $e->getMessage());
-        die("System Error during checkout processing.");
+        checkout_order(Database::getInstance(), (int)$_SESSION['user_id'], $_SESSION['cart']);
+        unset($_SESSION['cart']);
+        header('Location: /profile.php?checkout=success', true, 303);
+        exit;
+    } catch (OrderUnavailable $exception) {
+        http_response_code(409);
+        $error = $exception->getMessage();
+    } catch (Throwable $exception) {
+        error_log('Checkout failed: ' . $exception->getMessage());
+        http_response_code(503);
+        $error = 'Checkout is temporarily unavailable. Your cart is unchanged.';
     }
 }
 
@@ -66,6 +40,9 @@ $page_title = "Secure Checkout";
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
+<?php if ($error !== ''): ?>
+    <p class="alert alert-warning" role="alert"><?= htmlspecialchars($error) ?> <a href="/cart.php">Review cart</a></p>
+<?php endif; ?>
 <div class="row justify-content-center mt-4">
     <div class="col-lg-8">
         <div class="card border-0 shadow-lg rounded-4 overflow-hidden">
@@ -85,8 +62,8 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
 
                 <div class="col-md-7 p-5 bg-white">
-                    <h4 class="fw-bold mb-2">Payment Details</h4>
-                    <p class="small text-muted mb-4"><i class="fas fa-lock text-success me-1"></i> 256-bit Secure Encrypted Connection (DEMO)</p>
+                    <h4 class="fw-bold mb-2">Confirm demo order</h4>
+                    <p class="small text-muted mb-4"><i class="fas fa-lock text-success me-1"></i> Demo order. No payment will be processed.</p>
                     
                     <form action="/checkout.php" method="POST">
                         <input type="hidden" name="csrf_token" value="<?= get_csrf_token() ?>">

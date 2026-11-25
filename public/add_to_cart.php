@@ -1,37 +1,35 @@
 <?php
+
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/orders.php';
 
+use App\Config\Database;
 use function App\Includes\require_role;
-use function App\Includes\verify_csrf_token;
+use function App\Includes\require_csrf_token;
+use const App\Includes\MAX_LINE_QUANTITY;
 
-// RBAC: Strict Client boundary
 require_role('client');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    // Validate anti-CSRF token
-    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
-        die("CSRF Security Violation.");
-    }
-
-    $pid = filter_input(INPUT_POST, 'product_id', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-    $qty = filter_input(INPUT_POST, 'quantity', FILTER_VALIDATE_INT);
-
-    // Process valid cart additions
-    if ($pid && $qty > 0) {
-        // Initialize session cart array if empty
-        if (!isset($_SESSION['cart'])) {
-            $_SESSION['cart'] = [];
-        }
-
-        // Aggregate quantity if product already exists in cart, otherwise set new
-        if (isset($_SESSION['cart'][$pid])) {
-            $_SESSION['cart'][$pid] += $qty;
+    require_csrf_token($_POST['csrf_token'] ?? null);
+    $id = filter_input(INPUT_POST, 'product_id');
+    $quantity = filter_input(INPUT_POST, 'quantity', FILTER_VALIDATE_INT);
+    if (is_string($id) && is_int($quantity) && $quantity > 0 && $quantity <= MAX_LINE_QUANTITY) {
+        $query = Database::getInstance()->prepare(
+            'SELECT disponibilita FROM prodotti_registrati WHERE codice_identificativo_prodotto = ?'
+        );
+        $query->execute([$id]);
+        $stock = $query->fetchColumn();
+        $total = ($_SESSION['cart'][$id] ?? 0) + $quantity;
+        if ($stock !== false && $total <= min(MAX_LINE_QUANTITY, (int)$stock)) {
+            $_SESSION['cart'][$id] = $total;
         } else {
-            $_SESSION['cart'][$pid] = $qty;
+            $_SESSION['cart_message'] = 'That quantity is unavailable.';
         }
+    } else {
+        $_SESSION['cart_message'] = 'Choose a valid quantity.';
     }
 }
-
-// Redirect to the Cart UI for confirmation
-header("Location: /cart.php");
-exit();
+header('Location: /cart.php', true, 303);
+exit;
